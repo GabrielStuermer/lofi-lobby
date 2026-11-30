@@ -1,0 +1,6 @@
+/* the question card over a café table (src/main.js): a little paper card, like the wall's notes */
+#table-question { position: fixed; z-index: 2; transform: translate(-50%, -100%); max-width: 240px; padding: 8px 12px 10px;
+  font: 12px/17px "Pixelify Sans", Silkscreen, monospace; color: #2b2118; background: #f4ead2; border-radius: 3px; text-align: center;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .15), 2px 6px 14px rgba(0, 0, 0, .4); pointer-events: none; opacity: 0; transition: opacity .3s; }
+#table-question.on { opacity: 1; }
+#table-question::before { content: "pergunta da mesa"; display: block; font-family: Silkscreen, monospace; font-size: 9px; color: #8a6a3f; margin-bottom: 2px; }

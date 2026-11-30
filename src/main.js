@@ -20,7 +20,9 @@ import { createCafe, createCafeSign } from "./cafe.js";
 import { ORDER_SPOT, ORDER_NEAR, CAT_PET_NEAR, ORDER_REPLIES, PET_PHRASES, baristaLine } from "./cafe-life.js";
 import { createCafeSound } from "./cafe-sound.js";
 import { createTodayBoard } from "./today-board.js";
-import { CHALK_NEAR } from "./cafe-layout.js";
+import { CHALK_NEAR, tableOfSeat } from "./cafe-layout.js";
+import { questionFor } from "./cafe-questions.js";
+import "./cafe.css";
 import { createColumns } from "./columns.js";
 import { cellAt as lakeCellAt } from "./lake-layout.js";
 import "./scenes.css";
@@ -5179,6 +5181,20 @@ function updateTodayPrompt() {
   todayPrompt.style.left = `${(_v.x * 0.5 + 0.5) * innerWidth}px`;
   todayPrompt.style.top = `${(-_v.y * 0.5 + 0.5) * innerHeight}px`;
 }
+// sitting at a café table: its question over it, the same for everyone at that table (src/cafe-questions.js)
+const questionCard = Object.assign(document.createElement("div"), { id: "table-question" });
+document.body.append(questionCard);
+function updateQuestionCard() {
+  const table = sceneId === CAFE && cafe && !gamePaused ? tableOfSeat(mySeat) : -1;
+  questionCard.classList.toggle("on", table >= 0);
+  if (table < 0) return;
+  const text = questionFor(table, roomNow());
+  if (questionCard.textContent !== text) questionCard.textContent = text;
+  const t = cafe.tables[table];
+  _v.set(t.x, 6.2, t.z).project(camera); // over the sitters' heads
+  questionCard.style.left = `${(_v.x * 0.5 + 0.5) * innerWidth}px`;
+  questionCard.style.top = `${(-_v.y * 0.5 + 0.5) * innerHeight}px`;
+}
 // the town's board, or the lake's (the same wall: notes are the town's, read from anywhere)
 const boardHere = () => (sceneId === HOME ? board : world()?.board);
 const nearBoard = () => {
@@ -6214,6 +6230,7 @@ function loop() {
   updateWallPrompt();
   updateCafePrompt();
   updateTodayPrompt();
+  updateQuestionCard();
   updateStonePrompt();
   stackPrompts();
   requestAnimationFrame(loop);
