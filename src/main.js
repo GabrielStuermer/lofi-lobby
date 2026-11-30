@@ -19,6 +19,8 @@ import { createLake } from "./lake.js";
 import { createCafe, createCafeSign } from "./cafe.js";
 import { ORDER_SPOT, ORDER_NEAR, CAT_PET_NEAR, ORDER_REPLIES, PET_PHRASES, baristaLine } from "./cafe-life.js";
 import { createCafeSound } from "./cafe-sound.js";
+import { createTodayBoard } from "./today-board.js";
+import { CHALK_NEAR } from "./cafe-layout.js";
 import { createColumns } from "./columns.js";
 import { cellAt as lakeCellAt } from "./lake-layout.js";
 import "./scenes.css";
@@ -4212,6 +4214,7 @@ function connect() {
     else if (m.t === "typing-stop") hideTyping(m.id);
     else if (m.t === "chat") receiveChat(m.id, m.name, m.text, m.admin, m.color, m.prs, m.n, { at: m.at, scope: m.scope });
     else if (social.onMessage(m)) {} // accounts, profiles, friends and private chat (src/social.js)
+    else if (todayBoard.onMessage(m)) {} // the café's chalkboard (src/today-board.js)
     else if (rps.onMessage(m)) {} // rock, paper, scissors with someone nearby (src/rps.js)
     else if (m.t === "acct") {
       const o = others.get(m.id);
@@ -5102,6 +5105,18 @@ const social = setupSocial({
   sceneName: () => SCENES[sceneId].name,
   playerActions: (seen) => rps.actionsFor(seen),
 });
+// the café's "hoje estou..." chalkboard (src/today-board.js); its lines also show as chalk on the 3D board
+let chalkCount = 0;
+const todayBoard = createTodayBoard({
+  send: (msg) => MULTIPLAYER && ws?.readyState === 1 && (ws.send(JSON.stringify(msg)), true),
+  openProfile: (n, seen) => social.openProfile(n, seen),
+  paintName,
+  isAdmin: () => IS_ADMIN,
+  adminPassword: () => {
+    try { return localStorage.getItem("admin-password") || ""; } catch { return ""; }
+  },
+  onLines: (n) => ((chalkCount = n), cafe?.setChalk(n)),
+});
 // rock, paper, scissors: challenge someone close by from their profile; only the two of you see it
 const rps = createRps({
   send: (msg) => MULTIPLAYER && ws?.readyState === 1 && (ws.send(JSON.stringify(msg)), true),
@@ -5149,6 +5164,21 @@ const wallPrompt = Object.assign(document.createElement("button"), { id: "wall-p
 wallPrompt.innerHTML = MOBILE ? "tap to read the wall" : "<kbd>E</kbd> read the wall";
 wallPrompt.addEventListener("click", () => wall.show());
 document.body.append(wallPrompt);
+// near the café's chalkboard: "E: hoje estou..." over it
+const todayPrompt = Object.assign(document.createElement("button"), { id: "today-prompt", type: "button" });
+todayPrompt.innerHTML = MOBILE ? "toque: hoje estou..." : "<kbd>E</kbd> hoje estou...";
+todayPrompt.addEventListener("click", () => todayBoard.show());
+document.body.append(todayPrompt);
+const nearChalkboard = () =>
+  sceneId === CAFE && !!cafe && mySeat < 0 && Math.hypot(pos.x - cafe.chalkboard.x, pos.z - cafe.chalkboard.z) < CHALK_NEAR;
+function updateTodayPrompt() {
+  const show = eNow === "today";
+  todayPrompt.classList.toggle("on", show);
+  if (!show) return;
+  _v.set(cafe.chalkboard.x, 5.2, cafe.chalkboard.z + 0.5).project(camera);
+  todayPrompt.style.left = `${(_v.x * 0.5 + 0.5) * innerWidth}px`;
+  todayPrompt.style.top = `${(-_v.y * 0.5 + 0.5) * innerHeight}px`;
+}
 // the town's board, or the lake's (the same wall: notes are the town's, read from anywhere)
 const boardHere = () => (sceneId === HOME ? board : world()?.board);
 const nearBoard = () => {
@@ -5693,6 +5723,7 @@ function useWorld(id) {
     }
     if (id === CAFE && !cafe) {
       cafe = createCafe(cafeKit()); // needs nothing from the town but its atlas
+      cafe.setChalk(chalkCount);
       cafeFeet = { barista: useFeetDepth(cafe.barista), cat: useFeetDepth(cafe.cat) }; // drawn at their feet's depth, like the trainers
     }
     lake?.group.removeFromParent();
@@ -5745,6 +5776,7 @@ async function travel(portal) {
   [...others.keys()].forEach(removeOther);
   rps.reset();
   elMsgsLocal.replaceChildren(); // the next scene's local chat is its own (it sends its history); the global one stays
+  todayBoard.reset(); // the chalkboard is the café's: the next scene doesn't show it
   sceneId = portal.to;
   social.sceneChanged();
   useWorld(sceneId);
@@ -5892,11 +5924,12 @@ let eNow = null;
  * @returns {"fish" | "stand" | "wall" | "capy" | "cat" | "cast" | "sit" | null}
  */
 function eAction(seat = nearestFreeSeat()) {
-  if (gamePaused || wall.isOpen()) return null;
+  if (gamePaused || wall.isOpen() || todayBoard.isOpen()) return null;
   const p = fishing.phase();
   if (p === "focus" || p === "bite") return "fish";
   if (mySeat >= 0) return "stand";
   if (nearBoard()) return "wall";
+  if (nearChalkboard()) return "today"; // before the cat, which sometimes sits right under it
   if (nearOrder()) return "order";
   if (nearCafeCat()) return "pet";
   const animal = closestAnimal(isTttSeat(seat) ? seatDistance(seat) : Infinity);
@@ -5910,6 +5943,7 @@ function doE(action = eAction()) {
   if (action === "fish") fishing.press();
   else if (action === "cast") fishSpot() && fishing.choose(castHere);
   else if (action === "wall") wall.show();
+  else if (action === "today") todayBoard.show();
   else if (action === "order") orderCoffee();
   else if (action === "pet") petCafeCat();
   else if (action === "capy") feedCapy();
@@ -5974,7 +6008,7 @@ function updateFishing() {
 // until they clear it.
 const PROMPT_GAP = 4;
 function stackPrompts() {
-  const shown = [sitPrompt, wallPrompt, cafePrompt, capyPrompt, catPrompt, stonePrompt, fishPrompt].filter((el) =>
+  const shown = [sitPrompt, wallPrompt, todayPrompt, cafePrompt, capyPrompt, catPrompt, stonePrompt, fishPrompt].filter((el) =>
     el === sitPrompt ? !el.hidden : el.classList.contains("on"),
   );
   if (!shown.length) return;
@@ -6081,7 +6115,7 @@ function loop() {
     // facing follows the stronger axis
     dir = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? "right" : "left") : dz > 0 ? "down" : "up";
   }
-  if (gamePaused || wall.isOpen() || travelling) {
+  if (gamePaused || wall.isOpen() || todayBoard.isOpen() || travelling) {
     dx = 0;
     dz = 0;
   }
@@ -6179,6 +6213,7 @@ function loop() {
   updateCoasterSign();
   updateWallPrompt();
   updateCafePrompt();
+  updateTodayPrompt();
   updateStonePrompt();
   stackPrompts();
   requestAnimationFrame(loop);
