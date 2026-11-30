@@ -70,7 +70,7 @@ const _c = new THREE.Color();
  * @param {THREE.BufferGeometry} geo
  * @param {string | ((x: number, y: number, z: number) => string)} paint a colour, or one per triangle from its center
  */
-function part(geo, paint, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0 } = {}) {
+export function part(geo, paint, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0 } = {}) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   g.applyMatrix4(_m.compose(new THREE.Vector3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
   const p = g.attributes.position;

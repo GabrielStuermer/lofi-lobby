@@ -28,7 +28,7 @@ function tileRect([col, row], wide = 1) {
 }
 // squeeze a geometry's own 0..1 UVs into one tile
 // (top: how much of the tile, from its top edge — the pine-needle tiles fray into holes at the bottom)
-function onTile(geo, tile, wide, top = 1) {
+export function onTile(geo, tile, wide, top = 1) {
   const r = tileRect(tile, wide);
   r.v0 = r.v1 - (r.v1 - r.v0) * top;
   const uv = geo.attributes.uv;

@@ -75,13 +75,13 @@ export function createSnow({ scene, count, floorAt }) {
     setOn(v) {
       on = v;
     },
-    // center: the player; day: 0 night .. 1 day; rain: 0..1
-    update(dt, center, day, rain) {
+    // center: the player; day: 0 night .. 1 day; rain: 0..1; inside: under a roof (the café): nothing falls
+    update(dt, center, day, rain, inside = false) {
       const target = on ? 1 : 0;
       if (amount !== target) amount += Math.sign(target - amount) * Math.min(dt * 0.4, Math.abs(target - amount));
       // a soft, slightly grey-blue white, and not all the way: the town shouldn't glare
       cover.uSnow.value = 0.5 * amount;
-      const falling = amount * (1 - rain);
+      const falling = inside ? 0 : amount * (1 - rain);
       points.visible = falling > 0.01;
       if (!points.visible) return;
       uniforms.uOpacity.value = 0.7 * falling;

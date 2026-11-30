@@ -16,6 +16,7 @@ import { addSitFrames, sitFramePos, SIT_DROP } from "./ground-sit.js";
 import { createCapybara, CAPY_NEAR, CAPY_RADIUS, PHRASES as CAPY_PHRASES, CHRISTMAS_PHRASES, isChristmas } from "./capybara.js";
 import { SCENES, HOME, CAFE, isScene, portalAt } from "./scenes.js";
 import { createLake } from "./lake.js";
+import { createCafe } from "./cafe.js";
 import { createColumns } from "./columns.js";
 import { cellAt as lakeCellAt } from "./lake-layout.js";
 import "./scenes.css";
@@ -1408,6 +1409,9 @@ const OVERCAST_SKY = new THREE.Color("#7d8794");
 const OVERCAST_LIGHT = new THREE.Color("#a3adbb");
 let rainAmount = 0; // 0 = dry, 1 = full rain (eased in the loop)
 let dayAmount = 0;
+let indoor = false; // in a scene under a roof (the café): no sun, sky or weather inside (useWorld sets it)
+// inside: a dim warm fill instead of the sky, and the dark around the room
+const INDOOR = { sky: new THREE.Color("#ffcf9a"), ground: new THREE.Color("#3a2416"), fill: 0.6, background: new THREE.Color("#120b08") };
 // The fog starts where it did with the camera at its usual distance: zoomed out, it moves back with it
 let fogNear = 50;
 let fogFar = 140;
@@ -1438,6 +1442,16 @@ function applyLook(look) {
   waterMaterial.color.copy(look.waterColor);
   waterMaterial.emissive.copy(look.waterEmissive);
   waterMaterial.specular.copy(look.waterSpecular);
+  sun.visible = !indoor; // no moon or sun indoors (and no shadow map drawn for them)
+  if (indoor) {
+    skyLight.color.copy(INDOOR.sky);
+    skyLight.groundColor.copy(INDOOR.ground);
+    skyLight.intensity = INDOOR.fill;
+    scene.background.copy(INDOOR.background);
+    scene.fog.color.copy(INDOOR.background);
+    fogNear = 90; // past the room: the fog only darkens what is around it
+    fogFar = 170;
+  }
 }
 
 const TIME_MODES = ["night", "day", "auto"];
@@ -1752,7 +1766,7 @@ function updateRain(dt) {
     applyWet();
   }
   if (isRaining && quality.lights) prepareWet();
-  rainMesh.visible = splashMesh.visible = rainAmount > 0;
+  rainMesh.visible = splashMesh.visible = rainAmount > 0 && !indoor;
   if (!rainMesh.visible) return;
   rainUniforms.uOpacity.value = 0.45 * rainAmount;
   rainUniforms.uColor.value.copy(RAIN_NIGHT).lerp(RAIN_DAY, dayAmount);
@@ -5584,6 +5598,8 @@ function lakeKit() {
   };
 }
 // draw and collide with that scene only
+// what the café borrows from the town: the atlas (its floor is the town's plank tiles) and the Christmas switch
+const cafeKit = () => ({ atlas, onChristmas: whenChristmas });
 function useWorld(id) {
   waterMeshes.clear();
   edgeMeshes.clear();
@@ -5611,6 +5627,7 @@ function useWorld(id) {
       lake = createLake(lakeKit());
       applyLook(currentLook);
     }
+    if (id === CAFE && !cafe) cafe = createCafe(cafeKit()); // needs nothing from the town but its atlas
     lake?.group.removeFromParent();
     cafe?.group.removeFromParent();
     lobbyRoot.removeFromParent();
@@ -5632,6 +5649,8 @@ function useWorld(id) {
   surfaceCache.clear(); // the rain's landing spots were the other scene's
   firefliesPlaced = false;
   placeFireflies();
+  indoor = !!world()?.indoor;
+  applyLook(currentLook); // indoors or out
   document.querySelector("#place b").textContent = SCENES[id].name;
 }
 if (sceneId !== HOME) useWorld(sceneId);
@@ -5688,10 +5707,16 @@ function updatePortalHint() {
   portalHint.classList.toggle("on", !!near);
   if (!near) return;
   const b = near.box;
-  const up = b.maxZ < 0; // the town's portal is at the top, the lake's at the bottom
-  portalHint.textContent = `${up ? "↑" : "↓"} ${SCENES[near.to].name}`;
-  // over the way out: past your head going up, below your feet going down
-  _v.set((b.minX + b.maxX) / 2, up ? 4 : 0, up ? b.maxZ : b.minZ + 3).project(camera);
+  if (near.label) {
+    // a door in the middle of the map: its own words, over the door
+    portalHint.textContent = near.label;
+    _v.set((b.minX + b.maxX) / 2, 4.5, (b.minZ + b.maxZ) / 2).project(camera);
+  } else {
+    const up = b.maxZ < 0; // the town's portal is at the top, the lake's at the bottom
+    portalHint.textContent = `${up ? "↑" : "↓"} ${SCENES[near.to].name}`;
+    // over the way out: past your head going up, below your feet going down
+    _v.set((b.minX + b.maxX) / 2, up ? 4 : 0, up ? b.maxZ : b.minZ + 3).project(camera);
+  }
   portalHint.style.left = `${(_v.x * 0.5 + 0.5) * innerWidth}px`;
   portalHint.style.top = `${(-_v.y * 0.5 + 0.5) * innerHeight}px`;
 }
@@ -5955,7 +5980,7 @@ function loop() {
   updateTimeOfDay(dt);
   updateRain(dt);
   surfaceBudget = Math.max(surfaceBudget, 20);
-  snow.update(dt, pos, dayAmount, rainAmount);
+  snow.update(dt, pos, dayAmount, rainAmount, indoor);
   houseLights?.update(performance.now() / 1000, dayAmount);
   christmasTree?.update(performance.now() / 1000, dayAmount);
   stones.update(dt);
@@ -6050,6 +6075,7 @@ function loop() {
   updateCapy();
   if (quality.ambient) updateOwls();
   if (sceneId === "lago") lake?.update(waterUniforms.uTime.value, 1 - dayAmount, mySeat === 0 || mySeat === 1 || seatTaken(0) || seatTaken(1), quality.ambient);
+  if (sceneId === CAFE) cafe?.update({ t: waterUniforms.uTime.value, sky: currentLook.background, rain: rainAmount, snow: weather === "snow" || xmasOn, animate: quality.ambient });
   updatePortalHint();
   updateFishing();
   updateCats();
