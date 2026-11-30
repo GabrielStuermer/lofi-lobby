@@ -14,9 +14,9 @@ import { EMOTE_EVERY_MS, emoteIndex } from "./emote-list.js";
 import { createJumpingFish } from "./fish.js";
 import { addSitFrames, sitFramePos, SIT_DROP } from "./ground-sit.js";
 import { createCapybara, CAPY_NEAR, CAPY_RADIUS, PHRASES as CAPY_PHRASES, CHRISTMAS_PHRASES, isChristmas } from "./capybara.js";
-import { SCENES, HOME, CAFE, isScene, portalAt } from "./scenes.js";
+import { SCENES, HOME, CAFE, CAFE_DOOR, isScene, portalAt } from "./scenes.js";
 import { createLake } from "./lake.js";
-import { createCafe } from "./cafe.js";
+import { createCafe, createCafeSign } from "./cafe.js";
 import { ORDER_SPOT, ORDER_NEAR, CAT_PET_NEAR, ORDER_REPLIES, PET_PHRASES, baristaLine } from "./cafe-life.js";
 import { createCafeSound } from "./cafe-sound.js";
 import { createColumns } from "./columns.js";
@@ -834,6 +834,9 @@ new FBXLoader(manager).load(
     });
     useSolidWhereOpaque(fbx, atlasInfo);
     prepareTown(fbx);
+    // the café's door is on this town's front-right house (src/scenes.js): the code-built town has none
+    cafeSign = createCafeSign(CAFE_DOOR);
+    lobbyRoot.add(cafeSign.group);
   }),
   undefined,
   () => loadOriginalTown(), // local file doesn't exist (e.g. published site)
@@ -5591,6 +5594,7 @@ function updateBaristaLine() {
 let lake = null;
 let cafe = null; // the Lofi Café (src/cafe.js), built the first time you go in
 let cafeFeet = null; // the barista's and the cat's depth points (useFeetDepth), once the café is built
+let cafeSign = null; // the café's sign and lit window on the town's front-right house (only on the FBX town)
 const cafeSound = createCafeSound(); // the fire, the espresso machine, a cup (src/cafe-sound.js)
 let baristaLineId = -1; // the last line of the barista's that was shown
 // the world of the scene you are in when it isn't the town (null in the town)
@@ -6147,6 +6151,7 @@ function loop() {
     : null;
   cafeSound.update({ active: !!cafeNow && !gamePaused && !document.hidden, muted: isMuted(), volume: getVolume(), brewing: !!cafeNow?.brewing });
   updateBaristaLine();
+  cafeSign?.update(1 - dayAmount);
   updatePortalHint();
   updateFishing();
   updateCats();

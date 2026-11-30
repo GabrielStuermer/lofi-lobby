@@ -462,3 +462,60 @@ export function createCafe({ atlas, onChristmas }) {
     },
   };
 }
+
+// ---- The town side: a hanging sign over the café's door and warm light in the window beside it ----
+const LETTERS = {
+  C: ["111", "100", "100", "100", "111"],
+  A: ["010", "101", "111", "101", "101"],
+  F: ["111", "100", "110", "100", "100"],
+  E: ["111", "100", "110", "100", "111"],
+};
+const CUP = ["01010", "00000", "11110", "11111", "11110", "01100"]; // steam, a cup and its handle
+function signTexture() {
+  const cv = Object.assign(document.createElement("canvas"), { width: 26, height: 10 });
+  const c = cv.getContext("2d");
+  c.fillStyle = C.trim;
+  c.fillRect(0, 0, 26, 10);
+  c.fillStyle = "#f4e3c1";
+  const dot = (x, y) => c.fillRect(x, y, 1, 1);
+  CUP.forEach((row, y) => [...row].forEach((v, x) => v === "1" && dot(2 + x, 2 + y)));
+  [..."CAFE"].forEach((ch, i) => LETTERS[ch].forEach((row, y) => [...row].forEach((v, x) => v === "1" && dot(9 + i * 4 + x, 3 + y))));
+  dot(22, 1); // the accent: CAFÉ
+  const tex = new THREE.CanvasTexture(cv);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * @param {{ x: number, y: number, z: number }} door CAFE_DOOR (src/scenes.js): the door's middle, the ground, the facade
+ * @returns {{ group: THREE.Group, update: (night: number) => void }} night: 0 by day .. 1 at night
+ */
+export function createCafeSign(door) {
+  const group = new THREE.Group();
+  group.name = "CafeSign";
+  const wood = merged(
+    [
+      ...[-1.1, 1.1].map((dx) => part(box(0.15, 0.15, 0.8), C.trim, { x: door.x + dx, y: door.y + 5.3, z: door.z + 0.4 })), // arms out of the wall
+      part(box(2.5, 0.15, 0.15), C.trim, { x: door.x, y: door.y + 5.3, z: door.z + 0.8 }), // the bar the sign hangs from
+      ...[-1, 1].map((dx) => part(box(0.05, 0.35, 0.05), C.metalDark, { x: door.x + dx, y: door.y + 5.05, z: door.z + 0.8 })),
+      part(box(2.6, 1.1, 0.12), C.woodDark, { x: door.x, y: door.y + 4.35, z: door.z + 0.8 }), // just over the door's top
+    ],
+    new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+  );
+  const map = signTexture();
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.92), new THREE.MeshLambertMaterial({ map, emissive: "#ffffff", emissiveMap: map, emissiveIntensity: 0.3 }));
+  face.position.set(door.x, door.y + 4.35, door.z + 0.87);
+  // the window beside the door (x 15..18 in the town, from +1.4 to +4.2), lit from inside
+  const glow = new THREE.MeshBasicMaterial({ color: GLOW.warm, transparent: true, opacity: 0.2, depthWrite: false });
+  const windowLight = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.7), glow);
+  windowLight.position.set(door.x + 5, door.y + 2.8, door.z - 0.32);
+  group.add(wood, face, windowLight);
+  return {
+    group,
+    update(night) {
+      glow.opacity = 0.12 + 0.4 * night;
+    },
+  };
+}
