@@ -11,6 +11,7 @@
 //   per-network limit. The daily cron deletes the days before today.
 import { cleanLines } from "./notes.js";
 import { cleanChat, hasLink } from "./moderation.js";
+import { CAFE } from "../src/scenes.js";
 
 export const TODAY_MAX = 80; // characters in a line
 export const TODAY_LINES = 60; // lines on one day's board
@@ -69,4 +70,64 @@ export function todayLines(day, owners = []) {
   return Object.entries(day || {})
     .sort(([, a], [, b]) => b.at - a.at)
     .map(([o, l]) => ({ id: l.id, name: l.name, color: l.color, text: l.text, at: l.at, ...(l.n != null && { n: l.n }), ...(owners.includes(o) && { mine: true }) }));
+}
+
+// The chalkboard in the room (methods of Room, like worker/rps.js). It is only written from the café,
+// and only the café's players get it: when they arrive (hello), when their account changes, and
+// whenever a line changes.
+//   client -> server: { t: "today", text }   (your line; "" takes it off)
+//                     { t: "today", action: "remove", id, password }   (admin)
+//   server -> client: { t: "today", lines: [{ id, name, color, text, at, n?, mine? }] }
+export function installToday(Room, { roomOf }) {
+  Object.assign(Room.prototype, {
+    async todayDay(now = Date.now()) {
+      return (await this.state.storage.get(todayKey(now))) || {};
+    },
+    async todaySendTo(ws, day) {
+      const p = ws.deserializeAttachment();
+      if (!p?.joinedAt || p.left || roomOf(p) !== CAFE) return;
+      const owners = await todayOwners({ acct: p.acct, key: p.key });
+      try { ws.send(JSON.stringify({ t: "today", lines: todayLines(day ?? (await this.todayDay()), owners) })); } catch {}
+    },
+    async todayBroadcast(day) {
+      for (const ws of this.openSockets()) await this.todaySendTo(ws, day);
+    },
+    async todayMessage(ws, p, m) {
+      if (roomOf(p) !== CAFE) return;
+      const now = Date.now();
+      const error = (msg) => ws.send(JSON.stringify({ t: "error", msg }));
+      if (m.action === "remove") {
+        if (typeof m.id !== "string" || !(await this.isAdmin(ws, p, m.password))) return;
+        const day = removeToday(await this.todayDay(now), m.id);
+        await this.state.storage.put(todayKey(now), day);
+        return this.todayBroadcast(day);
+      }
+      const spam = this.spamOf(p.ip, now);
+      if (spam.mutedUntil > now) return this.tellMuted(ws, spam.mutedUntil);
+      const owners = await todayOwners({ acct: p.acct, key: p.key });
+      if (!owners.length) return error("reload the page to write on the board");
+      const clean = cleanToday(m.text);
+      if (clean.error) return error(clean.error);
+      const [id, tag] = await Promise.all([lineId(owners[0]), this.tagOf(p.ip)]);
+      // from reading the day to writing it back nothing awaits but storage: two writes at once can't lose one
+      const out = writeToday(await this.todayDay(now), { owners, id, name: p.name, color: p.color, n: p.acct, tag, text: clean.text, now });
+      if (out.error) return error(out.error);
+      await this.state.storage.put(todayKey(now), out.day);
+      await this.todayBroadcast(out.day);
+    },
+    // banned players' lines come off the board (like their chat history)
+    async todayForget(players) {
+      const owners = (await Promise.all(players.map((q) => todayOwners({ acct: q.acct, key: q.key })))).flat();
+      if (!owners.length) return;
+      const now = Date.now();
+      const day = forgetToday(await this.todayDay(now), owners);
+      await this.state.storage.put(todayKey(now), day);
+      await this.todayBroadcast(day);
+    },
+    async todayCleanup(now = Date.now()) {
+      const keep = todayKey(now);
+      const old = [...(await this.state.storage.list({ prefix: "today:" })).keys()].filter((k) => k < keep);
+      for (let i = 0; i < old.length; i += 128) await this.state.storage.delete(old.slice(i, i + 128));
+    },
+  });
 }
