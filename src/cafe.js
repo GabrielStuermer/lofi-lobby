@@ -9,6 +9,9 @@ import { part } from "./carousel.js";
 import { onTile } from "./lake.js";
 import { ATLAS, random } from "./lake-layout.js";
 import { T, COLS, ROWS, BOUNDS, WALL_H, WALL_T, KERB_H, DOOR, TABLE_SEAT, cafeLayout, createBlocker } from "./cafe-layout.js";
+import { baristaAt, catAt } from "./cafe-life.js";
+import { createBarista } from "./cafe-barista.js";
+import { createCat } from "./cat.js";
 
 const C = {
   plaster: "#e7d3b3", plasterShade: "#d9c19c", wainscot: "#7b4a2b", trim: "#5a321c",
@@ -243,6 +246,64 @@ export function createCafe({ atlas, onChristmas }) {
     S(new THREE.IcosahedronGeometry(0.6, 0), C.leafDark, { x: p.x + 0.3, y: 2.1, z: p.z - 0.2 });
   }
 
+  // ---- cozy details: pictures, hanging plants, the menu, things on the tables, cushions, curtains ----
+  // little pictures in frames (three bands each: a sunset, a hill at night, the sea); n: the way it faces
+  const picture = ({ x, y, z, nx = 0, nz = 0 }, colors, w = 1.4, h = 1) => {
+    const flat = nz ? (a, b) => box(a, b, 0.06) : (a, b) => box(0.06, b, a);
+    S(flat(w + 0.24, h + 0.24), C.trim, { x, y, z });
+    colors.forEach((col, i) => S(flat(w, h / 3), col, { x: x + nx * 0.04, y: y + h / 3 - (i * h) / 3, z: z + nz * 0.04 }));
+  };
+  const SUNSET = ["#f2a37a", "#e0784f", "#3f5a6b"], HILL = ["#1f2a4a", "#3b4f7a", "#2f5a3a"], SEA = ["#bfe0ff", "#6aa8d8", "#e8d3a0"];
+  picture({ x: 0.2, y: 3.4, z: inner.minZ + 0.03, nz: 1 }, SUNSET, 1.1, 0.9);
+  picture({ x: inner.minX + 0.03, y: 3.2, z: 3.5, nx: 1 }, HILL);
+  picture({ x: inner.minX + 0.03, y: 3.2, z: 7.5, nx: 1 }, SEA);
+  picture({ x: inner.maxX - 0.03, y: 3.2, z: 9, nx: -1 }, SUNSET);
+  // plants hanging from the top of the back wall, their leaves trailing down
+  for (const hx of [-13.4, 6.8]) {
+    const hz = inner.minZ + 0.6;
+    S(box(0.04, 0.8, 0.04), C.trim, { x: hx, y: WALL_H - 0.4, z: hz });
+    S(cyl(0.35, 0.25, 0.45), C.pot, { x: hx, y: WALL_H - 1.0, z: hz });
+    for (let i = 0; i < 6; i++) S(box(0.22, 0.22, 0.22), i % 2 ? C.leaf : C.leafDark, { x: hx + ((i % 3) - 1) * 0.28, y: WALL_H - 1.3 - i * 0.28, z: hz + 0.05 });
+  }
+  // the menu, in chalk, on the wall behind the counter
+  const menuX = inner.maxX - 0.04, menuZ = layout.counter.z - 3.4;
+  S(box(0.08, 1.9, 2.8), C.trim, { x: menuX, y: 3.6, z: menuZ });
+  S(box(0.06, 1.6, 2.5), C.board, { x: menuX - 0.04, y: 3.6, z: menuZ });
+  [[1.6, 4.1], [1.2, 3.75], [1.5, 3.5], [1.0, 3.25], [1.3, 3.0]].forEach(([len, y], i) =>
+    S(box(0.02, i ? 0.07 : 0.1, len), C.chalk, { x: menuX - 0.08, y, z: menuZ - 0.9 + len / 2 }),
+  );
+  // on the tables: open laptops with their screens lit, and stacks of books
+  layout.tables.forEach((t, i) => {
+    if (i !== 1) {
+      S(box(0.8, 0.05, 0.55), "#2b2e38", { x: t.x + 0.1, y: 2.43, z: t.z - 0.2 });
+      S(box(0.8, 0.5, 0.05), "#2b2e38", { x: t.x + 0.1, y: 2.68, z: t.z - 0.47, rx: -0.2 });
+      G(box(0.7, 0.4, 0.02), "#9fd0ff", { x: t.x + 0.1, y: 2.68, z: t.z - 0.44, rx: -0.2 });
+    }
+    if (i !== 0) {
+      S(box(0.6, 0.12, 0.45), C.books[i], { x: t.x - 1.0, y: 2.46, z: t.z + 0.55 });
+      S(box(0.55, 0.1, 0.42), C.books[i + 2], { x: t.x - 1.0, y: 2.57, z: t.z + 0.55, ry: 0.2 });
+    }
+  });
+  // cushions on the sofa, against its back
+  S(box(0.35, 0.6, 0.9), "#c9952f", { x: so.x + 0.35, y: 1.75, z: so.z - 1.2, rx: 0.2 });
+  S(box(0.35, 0.6, 0.9), "#b5533a", { x: so.x + 0.35, y: 1.75, z: so.z + 1.2, rx: -0.2 });
+  // curtains on both sides of each window, on a rod
+  for (const w of layout.windows) {
+    S(box(w.w + 1.6, 0.08, 0.08), C.trim, { x: w.x, y: WIN_Y + WIN_H / 2 + 0.45, z: inner.minZ + 0.3 });
+    for (const sx of [-1, 1]) S(box(0.55, WIN_H + 0.8, 0.1), "#a8453a", { x: w.x + sx * (w.w / 2 + 0.5), y: WIN_Y - 0.05, z: inner.minZ + 0.28 });
+  }
+  // a clock over the chalkboard, on your own time (its hands are set in update)
+  const clockY = 4.68, clockZ = inner.minZ + 0.05;
+  S(cyl(0.44, 0.44, 0.08, 16), C.trim, { x: cb.x, y: clockY, z: clockZ, rx: Math.PI / 2 });
+  S(cyl(0.37, 0.37, 0.09, 16), C.white, { x: cb.x, y: clockY, z: clockZ + 0.01, rx: Math.PI / 2 });
+  const hand = (len, w) => {
+    const m = new THREE.Mesh(part(box(w, len, 0.02).translate(0, len / 2, 0), C.trim), solidMat);
+    m.position.set(cb.x, clockY, clockZ + 0.07);
+    group.add(m);
+    return m;
+  };
+  const hourHand = hand(0.2, 0.07), minuteHand = hand(0.31, 0.05);
+
   // ---- warm string lights along the top of the walls, all year ----
   const sag = (i) => WALL_H - 0.4 - 0.18 * Math.abs(Math.sin(i * 1.3));
   for (let x = inner.minX + 0.6, i = 0; x < inner.maxX; x += 1.2, i++) G(box(0.14, 0.18, 0.14), GLOW.bulb, { x, y: sag(i), z: inner.minZ + 0.12 });
@@ -310,6 +371,22 @@ export function createCafe({ atlas, onChristmas }) {
     return s;
   });
 
+  // ---- dust glinting in the warm light (with the ambient animations only) ----
+  const MOTES = 40;
+  const motePos = new Float32Array(MOTES * 3);
+  const moteRnd = random(42);
+  const moteBase = Array.from({ length: MOTES }, () => [-16 + moteRnd() * 32, 1 + moteRnd() * 4, -12 + moteRnd() * 22, moteRnd() * 6.28]);
+  const moteGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(motePos, 3));
+  const motes = new THREE.Points(moteGeo, keep(new THREE.PointsMaterial({ color: "#ffd9a0", size: 0.09, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })));
+  motes.frustumCulled = false;
+  group.add(motes);
+
+  // ---- the barista behind the counter, and the café's cat (what they do: src/cafe-life.js) ----
+  const barista = createBarista();
+  const cat = createCat("orange");
+  cat.mesh.castShadow = false;
+  group.add(barista.mesh, cat.mesh);
+
   const seatBoxes = [
     ...layout.tables.map((t) => new THREE.Box3(V(t.x - t.w / 2, 0, t.z - t.d / 2), V(t.x + t.w / 2, 2.4, t.z + t.d / 2))),
     new THREE.Box3(V(so.x - so.w / 2, 0, so.z - so.d / 2), V(so.x + so.w / 2, 2.6, so.z + so.d / 2)),
@@ -326,12 +403,37 @@ export function createCafe({ atlas, onChristmas }) {
     indoor: true, // main.js: no sun, sky or weather in here
     tables: layout.tables,
     chalkboard: { x: cb.x, z: cb.z },
+    barista: barista.mesh, // main.js: its depth, its lines and "E: pedir um café"
+    cat: cat.mesh, // main.js: its depth and "E: fazer carinho"
     /** @param {number} n lines on today's board: that many lines of chalk (up to 7) */
     setChalk(n) {
       chalk.count = Math.max(0, Math.min(CHALK_LINES, n | 0));
     },
-    /** @param {{ t: number, sky: THREE.Color, rain?: number, snow?: boolean, animate?: boolean }} o t in seconds; sky: the colour outside */
-    update({ t, sky: outside, rain = 0, snow = false, animate = true }) {
+    /**
+     * @param {{ t: number, now: number, tilt?: number, sky: THREE.Color, rain?: number, snow?: boolean, animate?: boolean }} o
+     *   t: seconds (for the animations); now: the room's clock in ms (for the barista and the cat); tilt: how far the
+     *   billboards lean toward the camera; sky: the colour outside
+     * @returns {{ brewing: boolean }} the barista is at the espresso machine (src/cafe-sound.js hisses)
+     */
+    update({ t, now, tilt = 0, sky: outside, rain = 0, snow = false, animate = true }) {
+      const b = baristaAt(now);
+      barista.mesh.position.set(b.x, 0, b.z);
+      barista.mesh.rotation.set(tilt, 0, 0);
+      barista.set(b.pose, b.dir, now);
+      const c = catAt(now);
+      cat.mesh.position.set(c.x, 0, c.z);
+      cat.mesh.rotation.set(tilt, 0, 0);
+      cat.setPose(c.pose);
+      cat.setDir(c.dir);
+      cat.update(now);
+      const d = new Date();
+      minuteHand.rotation.z = -((d.getMinutes() + d.getSeconds() / 60) / 60) * Math.PI * 2;
+      hourHand.rotation.z = -(((d.getHours() % 12) + d.getMinutes() / 60) / 12) * Math.PI * 2;
+      motes.visible = animate;
+      if (animate) {
+        moteBase.forEach(([x, y, z, p], i) => motePos.set([x + Math.sin(t * 0.13 + p) * 0.6, y + Math.sin(t * 0.21 + p * 2) * 0.35, z + Math.cos(t * 0.11 + p) * 0.6], i * 3));
+        moteGeo.attributes.position.needsUpdate = true;
+      }
       skyMat.color.copy(outside);
       const raining = rain > 0.05;
       weatherMat.map = raining ? rainTex : snowTex;
@@ -349,8 +451,11 @@ export function createCafe({ atlas, onChristmas }) {
       const phase = Math.floor(t * 1.5) % 2 === 0;
       if (blinkA) blinkA.visible = !animate || phase;
       if (blinkB) blinkB.visible = !animate || !phase;
+      return { brewing: b.pose === "brew" };
     },
     dispose() {
+      barista.dispose();
+      cat.dispose();
       group.removeFromParent();
       group.traverse((o) => o.geometry?.dispose());
       own.forEach((x) => x.dispose?.());
