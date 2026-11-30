@@ -107,7 +107,8 @@ const MAX_PLAYERS = 100;
 // limits per IP, the wall and the radio are the same everywhere, which is why the scenes are not
 // separate objects.
 const roomOf = (p) => (ROOMS.includes(p?.room) ? p.room : HOME); // a socket from before scenes has none: the town
-const SCENE_SEATS = { lago: 14 }; // the swing, two benches and two picnic tables (src/lake-layout.js)
+// the lake: the swing, two benches and two picnic tables (src/lake-layout.js); the café: src/cafe-layout.js
+const SCENE_SEATS = { lago: 14, [CAFE]: CAFE_SEATS };
 const seatsIn = (room) => (room === HOME ? MAX_SEATS : SCENE_SEATS[room] | 0);
 const TOWN_ONLY = ["capy", "cat", "ttt"]; // the capybara, cats and tic-tac-toe table live in the town (stones and fishing: any water)
 const MAX_BYTES = 1024;
@@ -209,6 +210,8 @@ import { MAX_REPLIES, NOTE_LINES, NOTE_MAX, REPLY_LINES, REPLY_MAX, cleanAuthorQ
 import { installSocial } from "./social.js";
 import { installRps } from "./rps.js";
 import { Accounts, primaryEmail } from "./accounts.js";
+import { CAFE } from "../src/scenes.js";
+import { SEAT_COUNT as CAFE_SEATS } from "../src/cafe-layout.js";
 
 const DIRS = ["down", "up", "left", "right"];
 const cleanText = (s, max) =>

@@ -12,6 +12,7 @@ test("roomOfPath: scenes, unknown rooms and other paths", () => {
   assert.equal(roomOfPath("/ws/lobby"), "lobby");
   assert.equal(roomOfPath("/ws/LOBBY"), "lobby");
   assert.equal(roomOfPath("/ws/lago"), "lago");
+  assert.equal(roomOfPath("/ws/cafe"), "cafe");
   assert.equal(roomOfPath("/ws/other"), null);
   assert.equal(roomOfPath("/ws/" + "a".repeat(33)), "");
   assert.equal(roomOfPath("/ws/lobby/x"), "");
@@ -23,6 +24,7 @@ test("roomOfPath: scenes, unknown rooms and other paths", () => {
 test("historyKey: the town keeps its old key, each scene and the global chat have their own", () => {
   assert.equal(historyKey(HOME), "chat");
   assert.equal(historyKey("lago"), "chat:lago");
+  assert.equal(historyKey("cafe"), "chat:cafe");
   assert.equal(historyKey(GLOBAL), "chat-global");
   assert.equal(roomOfPath("/ws/" + GLOBAL), "", "the global chat is not a room anyone can join");
   const keys = [...ROOMS, GLOBAL].map(historyKey);
