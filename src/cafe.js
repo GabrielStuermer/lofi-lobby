@@ -1,6 +1,8 @@
 // The Lofi Café: the room behind the door of the town's front-right house (src/scenes.js), built in code
-// in the town's low-poly look: the floor from the town's own plank tiles, everything else painted with
-// vertex colours and merged, so the whole room is a handful of draw calls. Warm lights that don't follow
+// in the town's low-poly look. Its big surfaces wear the town's own atlas tiles, like the houses: the floor
+// and the counter its planks, the walls the houses' wall tile, the kerb and the fireplace their stone, the
+// trims their dark wood. Small props are painted with vertex colours, like the town's benches and lamp
+// posts. Everything is merged, so the whole room is a handful of draw calls. Warm lights that don't follow
 // the time of day (only the windows do, with the sky and the weather outside), and Christmas decorations
 // shown by the game's switch. Where everything goes: src/cafe-layout.js.
 import * as THREE from "three";
@@ -14,10 +16,10 @@ import { createBarista } from "./cafe-barista.js";
 import { createCat } from "./cat.js";
 
 const C = {
-  plaster: "#e7d3b3", plasterShade: "#d9c19c", wainscot: "#7b4a2b", trim: "#5a321c",
+  trim: "#5a321c",
   wood: "#a8703f", woodDark: "#7a4a28", woodLight: "#c99560",
   cushion: "#5f7d6a", cushionDark: "#4b6656", rugA: "#8e3b2f", rugB: "#d8b98a",
-  brick: "#9c4a35", brickDark: "#6e2f22", soot: "#231512",
+  soot: "#231512",
   metal: "#b9bcc4", metalDark: "#6b6f78", red: "#c8312d", white: "#f4eee2", cake: "#c98b5a",
   leaf: "#3f7a45", leafDark: "#2c5a33", pot: "#b5643c", pine: "#2f7d3a", pineDark: "#1f5a2b",
   board: "#24392f", chalk: "#e8eadf",
@@ -64,9 +66,21 @@ export function createCafe({ atlas, onChristmas }) {
   const keep = (x) => (own.push(x), x);
   const solidMat = keep(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const glowMat = keep(new THREE.MeshBasicMaterial({ vertexColors: true })); // lamps, fire, bulbs: always bright
-  const solid = [], glow = [];
+  const solid = [], glow = [], tiled = [];
   const S = (g, paint, at) => solid.push(part(g, paint, at));
   const G = (g, paint, at) => glow.push(part(g, paint, at));
+  // Big surfaces (walls, the kerb, the fireplace, the counter, table tops) wear the town's own atlas
+  // tiles, like its houses (AGENTS.md): a box on one tile, cut along its length into pieces about a
+  // town tile long, so the tile keeps the town's pixel size instead of stretching.
+  const B = (w, h, d, tile, { x = 0, y = 0, z = 0 } = {}) => {
+    const alongX = w >= d;
+    const len = alongX ? w : d;
+    const n = Math.max(1, Math.round(len / T));
+    for (let i = 0; i < n; i++) {
+      const off = -len / 2 + (len / n) * (i + 0.5);
+      tiled.push(onTile(box(alongX ? len / n : w, h, alongX ? d : len / n), tile).translate(x + (alongX ? off : 0), y, z + (alongX ? 0 : off)));
+    }
+  };
   const { minX, maxX, minZ, maxZ } = BOUNDS;
   const W = maxX - minX, D = maxZ - minZ;
   const inner = { minX: minX + WALL_T, maxX: maxX - WALL_T, minZ: minZ + WALL_T };
@@ -81,30 +95,28 @@ export function createCafe({ atlas, onChristmas }) {
   floor.name = "Ground";
   group.add(floor);
 
-  // ---- walls: plaster over a wooden wainscot and a trim on top; the front wall cut down to a kerb ----
-  S(box(W, WALL_H, WALL_T), C.plaster, { y: WALL_H / 2, z: minZ + WALL_T / 2 });
-  for (const sx of [-1, 1]) S(box(WALL_T, WALL_H, D), C.plasterShade, { x: sx * (W / 2 - WALL_T / 2), y: WALL_H / 2 });
-  S(box(W, 1.4, 0.06), C.wainscot, { y: 0.7, z: inner.minZ + 0.03 });
-  for (const sx of [-1, 1]) S(box(0.06, 1.4, D - WALL_T), C.wainscot, { x: sx * (W / 2 - WALL_T - 0.03), y: 0.7, z: WALL_T / 2 });
-  S(box(W, 0.14, 0.12), C.trim, { y: 1.45, z: inner.minZ + 0.06 });
-  S(box(W + 0.1, 0.22, WALL_T + 0.1), C.trim, { y: WALL_H, z: minZ + WALL_T / 2 });
-  for (const sx of [-1, 1]) S(box(WALL_T + 0.1, 0.22, D), C.trim, { x: sx * (W / 2 - WALL_T / 2), y: WALL_H });
+  // ---- walls: the houses' own wall tile (its darker band is the skirting), a dark wood trim on top;
+  // the front wall cut down to a stone kerb, the stone under the houses ----
+  B(W, WALL_H, WALL_T, ATLAS.houseWall, { y: WALL_H / 2, z: minZ + WALL_T / 2 });
+  for (const sx of [-1, 1]) B(WALL_T, WALL_H, D, ATLAS.houseWall, { x: sx * (W / 2 - WALL_T / 2), y: WALL_H / 2 });
+  B(W + 0.1, 0.22, WALL_T + 0.1, ATLAS.bark, { y: WALL_H, z: minZ + WALL_T / 2 });
+  for (const sx of [-1, 1]) B(WALL_T + 0.1, 0.22, D, ATLAS.bark, { x: sx * (W / 2 - WALL_T / 2), y: WALL_H });
   const doorL = DOOR.x - DOOR.w / 2, doorR = DOOR.x + DOOR.w / 2;
   for (const [a, b] of [[minX, doorL], [doorR, maxX]]) {
-    S(box(b - a, KERB_H, WALL_T), C.plasterShade, { x: (a + b) / 2, y: KERB_H / 2, z: maxZ - WALL_T / 2 });
-    S(box(b - a, 0.12, WALL_T + 0.08), C.trim, { x: (a + b) / 2, y: KERB_H, z: maxZ - WALL_T / 2 });
+    B(b - a, KERB_H, WALL_T, ATLAS.foundation, { x: (a + b) / 2, y: KERB_H / 2, z: maxZ - WALL_T / 2 });
+    B(b - a, 0.12, WALL_T + 0.08, ATLAS.bark, { x: (a + b) / 2, y: KERB_H, z: maxZ - WALL_T / 2 });
   }
   // the door: a frame standing on the cut wall, and a mat inside it
-  for (const p of layout.doorPosts) S(box(0.3, 4.2, 0.4), C.trim, { x: p.x, y: 2.1, z: p.z });
-  S(box(DOOR.w + 0.6, 0.35, 0.45), C.trim, { x: DOOR.x, y: 4.35, z: maxZ - WALL_T / 2 });
+  for (const p of layout.doorPosts) B(0.3, 4.2, 0.4, ATLAS.bark, { x: p.x, y: 2.1, z: p.z });
+  B(DOOR.w + 0.6, 0.35, 0.45, ATLAS.bark, { x: DOOR.x, y: 4.35, z: maxZ - WALL_T / 2 });
   S(box(2.4, 0.04, 1.4), "#6b4a2a", { x: DOOR.x, y: 0.02, z: maxZ - 1.2 });
 
   // ---- windows on the back wall: the sky outside, and its rain or snow on the glass ----
   const WIN_Y = 3.1, WIN_H = 2.4;
   const panes = [];
   for (const w of layout.windows) {
-    for (const y of [WIN_Y - WIN_H / 2 - 0.1, WIN_Y + WIN_H / 2 + 0.1]) S(box(w.w + 0.4, 0.2, 0.25), C.trim, { x: w.x, y, z: inner.minZ + 0.12 });
-    for (const sx of [-1, 1]) S(box(0.2, WIN_H + 0.4, 0.25), C.trim, { x: w.x + sx * (w.w / 2 + 0.1), y: WIN_Y, z: inner.minZ + 0.12 });
+    for (const y of [WIN_Y - WIN_H / 2 - 0.1, WIN_Y + WIN_H / 2 + 0.1]) B(w.w + 0.4, 0.2, 0.25, ATLAS.bark, { x: w.x, y, z: inner.minZ + 0.12 });
+    for (const sx of [-1, 1]) B(0.2, WIN_H + 0.4, 0.25, ATLAS.bark, { x: w.x + sx * (w.w / 2 + 0.1), y: WIN_Y, z: inner.minZ + 0.12 });
     S(box(0.1, WIN_H, 0.12), C.trim, { x: w.x, y: WIN_Y, z: inner.minZ + 0.1 });
     S(box(w.w, 0.1, 0.12), C.trim, { x: w.x, y: WIN_Y, z: inner.minZ + 0.1 });
     panes.push(new THREE.PlaneGeometry(w.w, WIN_H).translate(w.x, WIN_Y, inner.minZ + 0.02));
@@ -140,7 +152,7 @@ export function createCafe({ atlas, onChristmas }) {
 
   // ---- tables of four, each with a lamp, a cup and its question card ----
   for (const t of layout.tables) {
-    S(box(t.w, 0.2, t.d), C.woodLight, { x: t.x, y: 2.3, z: t.z });
+    B(t.w, 0.2, t.d, ATLAS.plankLight, { x: t.x, y: 2.3, z: t.z }); // the top: the Lago's picnic tables' planks
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) S(box(0.18, 2.2, 0.18), C.woodDark, { x: t.x + sx * (t.w / 2 - 0.25), y: 1.1, z: t.z + sz * (t.d / 2 - 0.25) });
     for (const side of [-1, 1])
       for (const sx of [-1.1, 1.1]) {
@@ -174,12 +186,10 @@ export function createCafe({ atlas, onChristmas }) {
   // ---- the fireplace: brick, a mantel with candles, logs and a fire that flickers (its light too) ----
   const fp = layout.fireplace;
   const front = fp.x + fp.w / 2;
-  S(box(fp.w, fp.h, fp.d), C.brick, { x: fp.x, y: fp.h / 2, z: fp.z });
-  S(box(fp.w - 0.4, WALL_H - fp.h, fp.d - 1.4), C.brick, { x: fp.x - 0.2, y: fp.h + (WALL_H - fp.h) / 2, z: fp.z });
-  for (let row = 0; row < 5; row++)
-    for (let i = 0; i < 3; i++) S(box(0.04, 0.22, 0.6), C.brickDark, { x: front + 0.02, y: 0.4 + row * 0.62, z: fp.z - 1.6 + i * 1.6 + (row % 2) * 0.8 - 0.4 });
+  B(fp.w, fp.h, fp.d, ATLAS.foundation, { x: fp.x, y: fp.h / 2, z: fp.z }); // the houses' stone
+  B(fp.w - 0.4, WALL_H - fp.h, fp.d - 1.4, ATLAS.foundation, { x: fp.x - 0.2, y: fp.h + (WALL_H - fp.h) / 2, z: fp.z });
   S(box(0.08, 1.5, 2.2), C.soot, { x: front + 0.03, y: 0.95, z: fp.z });
-  S(box(0.9, 0.22, fp.d + 0.6), C.woodDark, { x: front + 0.1, y: 2.55, z: fp.z });
+  B(0.9, 0.22, fp.d + 0.6, ATLAS.bark, { x: front + 0.1, y: 2.55, z: fp.z }); // the mantel
   for (const dz of [-1.5, 1.5]) {
     S(cyl(0.12, 0.12, 0.4), C.white, { x: front + 0.2, y: 2.86, z: fp.z + dz });
     G(box(0.08, 0.16, 0.08), GLOW.fireCore, { x: front + 0.2, y: 3.15, z: fp.z + dz });
@@ -194,10 +204,9 @@ export function createCafe({ atlas, onChristmas }) {
 
   // ---- the counter: espresso machine, cups that steam, a cake and a record player that turns ----
   const co = layout.counter, ce = layout.counterEnd, top = co.h;
-  S(box(co.w, top - 0.15, co.d), C.wood, { x: co.x, y: (top - 0.15) / 2, z: co.z });
-  S(box(co.w, 0.25, 0.06), C.woodDark, { x: co.x, y: 0.45, z: co.z + co.d / 2 + 0.03 });
-  S(box(co.w + 0.2, 0.15, co.d + 0.25), C.woodLight, { x: co.x, y: top - 0.075, z: co.z });
-  S(box(ce.w, ce.h, ce.d), C.wood, { x: ce.x, y: ce.h / 2, z: ce.z });
+  B(co.w, top - 0.15, co.d, ATLAS.planks, { x: co.x, y: (top - 0.15) / 2, z: co.z });
+  B(co.w + 0.2, 0.15, co.d + 0.25, ATLAS.plankLight, { x: co.x, y: top - 0.075, z: co.z });
+  B(ce.w, ce.h, ce.d, ATLAS.planks, { x: ce.x, y: ce.h / 2, z: ce.z });
   const mx = co.x - co.w / 2 + 1.6;
   S(box(1.4, 1.1, 0.9), C.metal, { x: mx, y: top + 0.55, z: co.z - 0.2 });
   S(box(1.4, 0.15, 0.9), C.red, { x: mx, y: top + 1.15, z: co.z - 0.2 });
@@ -227,7 +236,7 @@ export function createCafe({ atlas, onChristmas }) {
 
   // ---- books against the east wall ----
   const sh = layout.shelf;
-  S(box(sh.w, sh.h, sh.d), C.woodDark, { x: sh.x, y: sh.h / 2, z: sh.z });
+  B(sh.w, sh.h, sh.d, ATLAS.bark, { x: sh.x, y: sh.h / 2, z: sh.z });
   const bookRnd = random(3);
   for (let i = 0; i < 4; i++) {
     const y = 0.3 + i * 1.05;
@@ -310,7 +319,7 @@ export function createCafe({ atlas, onChristmas }) {
   for (const sx of [-1, 1])
     for (let z = inner.minZ + 0.6, i = 0; z < maxZ - 0.6; z += 1.2, i++) G(box(0.14, 0.18, 0.14), GLOW.bulb, { x: sx * (inner.maxX - 0.12), y: sag(i), z });
 
-  group.add(merged(solid, solidMat), merged(glow, glowMat));
+  group.add(merged(solid, solidMat), merged(glow, glowMat), merged(tiled, keep(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5 }))));
 
   // ---- Christmas, by the game's switch: a tree, a garland over the counter, stockings, a wreath ----
   const xmas = new THREE.Group();

@@ -20,9 +20,14 @@ town's front-right house (`Mesh_HouseLarge` in the FBX) had a door and nothing b
   the code-built fallback town has no café door. A sign with a cup hangs over it, and the window beside
   it glows at night.
 - **Built in code, like the Lago and the carousel.** `src/cafe-layout.js` is pure data (room, furniture,
-  16 seats, collision without raycasts) that the tests and the worker import; `src/cafe.js` builds it:
-  the floor from the town's plank tiles, everything else painted with vertex colours and merged. No new
-  files in `public/assets/` ([ADR 005](005-version-and-deploy-game-assets.md)).
+  16 seats, collision without raycasts) that the tests and the worker import; `src/cafe.js` builds it.
+  Its big surfaces wear the town's own atlas tiles, the ones the houses use: the houses' wall tile on the
+  walls, their stone on the kerb and the fireplace, their dark wood on the trims, planks on the floor, the
+  counter and the table tops, cut into pieces a town tile long so the pixels keep the town's size. Small
+  props are painted with vertex colours, like the town's benches and lamp posts, and everything is merged.
+  No new files in `public/assets/` ([ADR 005](005-version-and-deploy-game-assets.md)). This is now a rule
+  for any new scenery, in `AGENTS.md`: a first version painted the café's walls a flat colour and they
+  stood out from the rest of the map.
 - **One world per scene.** `src/main.js` used to treat every scene but the town as the Lago; it now
   asks `world()` for the scene's world, and what only the Lago has (water, fishing, stones, fireflies,
   the notice board) depends on the world having it.

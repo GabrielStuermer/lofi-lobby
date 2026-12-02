@@ -39,7 +39,7 @@ export function onTile(geo, tile, wide, top = 1) {
 }
 
 // Quads collected into one geometry: [4 corners], tile, and how much of the tile to show (for banks)
-function quadBuilder() {
+export function quadBuilder() {
   const pos = [],
     uv = [],
     nor = [],

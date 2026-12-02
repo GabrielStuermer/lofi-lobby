@@ -81,6 +81,8 @@ export const ATLAS = {
   flowerWhite: [9, 11],
   flowerBlue: [10, 11],
   bank: [1, 13], // the brown earth wall (two tiles wide in the atlas): pond banks and the cliff
+  houseWall: [10, 1], // what the town's houses are built with: a light wall over a darker band (the café's walls)
+  foundation: [9, 0], // the stone under the houses' walls
 };
 // the ground tile for a land cell: grass with the town's dirt edges where the path is next to it
 export function groundTile(c, r) {

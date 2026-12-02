@@ -24,6 +24,7 @@ npm run deploy-your-own
 - Design decisions are ADRs in `docs/adr/`; the low-level design is the Architecture section of the `README.md`. Keep ADR entries in the `README.md` Architecture table ordered by ascending ADR number (before non-ADR references such as `SECURITY.md`).
 - The server trusts nothing from the client: keep the limits and cleaning in `worker/index.js` ([SECURITY.md](SECURITY.md)).
 - Keep the town model, textures and trainer sheets in `public/assets/` versioned and included in production builds; the code-generated fallbacks remain for load failures ([ADR 005](docs/adr/005-version-and-deploy-game-assets.md)).
+- New scenery matches the town's look: big surfaces (ground, walls, roofs, large wood or stone masses) use the town's own atlas tiles (`ATLAS` in `src/lake-layout.js`, mapped with `onTile` / `quadBuilder` from `src/lake.js`) at the town's tile size (16 px per 3.2 units), cut into tile-sized pieces rather than stretched. Flat vertex colours are only for small props, like the town's benches and lamp posts. To pick a tile, check what the town's own meshes use for the same thing (house walls are `ATLAS.houseWall`, their stone `ATLAS.foundation`).
 - Accounts and sessions are in D1 (`worker/accounts.js`, [ADR 015](docs/adr/015-accounts-in-d1.md)); an account's e-mail never goes to a browser.
 - Secrets live only in Worker secrets and the git-ignored `.dev.vars`.
 
