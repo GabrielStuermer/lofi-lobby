@@ -194,12 +194,15 @@ export function createCafe({ atlas, onChristmas }) {
     S(cyl(0.12, 0.12, 0.4), C.white, { x: front + 0.2, y: 2.86, z: fp.z + dz });
     G(box(0.08, 0.16, 0.08), GLOW.fireCore, { x: front + 0.2, y: 3.15, z: fp.z + dz });
   }
-  for (const dz of [-0.35, 0.35]) S(box(0.3, 0.25, 1.5), C.woodDark, { x: front - 0.3, y: 0.32, z: fp.z + dz * 0.6, ry: dz });
+  // the fire burns on a stone hearth in front of the fireplace (inside its stone it would not be seen)
+  const he = layout.hearth;
+  B(he.w, 0.15, he.d, ATLAS.foundation, { x: he.x, y: 0.075, z: he.z });
+  for (const dz of [-0.35, 0.35]) S(box(0.3, 0.25, 1.5), C.woodDark, { x: he.x, y: 0.28, z: fp.z + dz * 0.6, ry: dz });
   const fire = merged(
     [[-0.4, 0.6, GLOW.fire], [0.3, 0.75, GLOW.fire], [0, 0.95, GLOW.fireCore], [0.55, 0.45, GLOW.fireCore]].map(([dz, h, col]) => part(box(0.32, h, 0.32), col, { y: h / 2, z: dz })),
     glowMat,
   );
-  fire.position.set(front - 0.35, 0.45, fp.z);
+  fire.position.set(he.x, 0.3, fp.z);
   group.add(fire);
 
   // ---- the counter: espresso machine, cups that steam, a cake and a record player that turns ----
@@ -406,7 +409,7 @@ export function createCafe({ atlas, onChristmas }) {
     group,
     walk: [floor], // what the trainers stand on
     box: new THREE.Box3(V(minX, 0, minZ), V(maxX, WALL_H, maxZ)),
-    blocked: createBlocker(layout),
+    blocked: createBlocker(layout, { tree: () => xmas.visible }), // no invisible tree without Christmas
     seats: layout.seats.map((s) => ({ ...s, y: 0 })), // { x, y, z, face }: two seats each, as main.js's benches
     seatBoxes, // they hide whoever stands behind them (main.js, updateOcclusion)
     indoor: true, // main.js: no sun, sky or weather in here

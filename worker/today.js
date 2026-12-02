@@ -50,9 +50,11 @@ export function writeToday(day, { owners, id, name, color, n, tag, text, now }) 
     delete next[owner];
     return { day: next };
   }
-  if (!next[owner]) {
-    if (Object.values(next).filter((l) => l.tag === tag).length >= TODAY_PER_IP) return { error: "this network already has 3 lines on today's board" };
-    if (Object.keys(next).length >= TODAY_LINES) return { error: "the board is full for today" };
+  const had = next[owner];
+  // a new line, or yours written now from another network: that network's 3 lines count
+  if (!had || had.tag !== tag) {
+    if (Object.entries(next).filter(([o, l]) => o !== owner && l.tag === tag).length >= TODAY_PER_IP) return { error: "this network already has 3 lines on today's board" };
+    if (!had && Object.keys(next).length >= TODAY_LINES) return { error: "the board is full for today" };
   }
   next[owner] = { id, name, color: color || "", text, at: now, ...(Number.isSafeInteger(n) && n >= 0 && { n }), tag };
   return { day: next };
@@ -94,6 +96,8 @@ export function installToday(Room, { roomOf }) {
     },
     async todayMessage(ws, p, m) {
       if (roomOf(p) !== CAFE) return;
+      if (m.action !== undefined && m.action !== "remove") return; // nothing else is asked of the board
+      if (m.action === undefined && typeof m.text !== "string") return; // a write is text ("" takes yours off)
       const now = Date.now();
       const error = (msg) => ws.send(JSON.stringify({ t: "error", msg }));
       if (m.action === "remove") {

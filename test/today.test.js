@@ -73,3 +73,12 @@ test("removeToday by id, forgetToday by owner; todayLines hides owners and tags"
   assert.deepEqual(Object.keys(forgetToday(day, ["a:2", "nobody"])), ["k:1"]);
   assert.deepEqual(todayLines(undefined), []);
 });
+
+test("moving your line to another network counts against that network's 3 lines", () => {
+  let day = {};
+  for (let i = 0; i < TODAY_PER_IP; i++) day = write(day, { owners: ["k:b" + i], tag: "B" }).day;
+  day = write(day, { owners: ["k:me"], tag: "A" }).day;
+  assert.ok(write(day, { owners: ["k:me"], tag: "B", text: "de outra rede" }).error, "B already has 3");
+  assert.ok(!write(day, { owners: ["k:me"], tag: "A", text: "mesma rede" }).error, "same network: fine");
+  assert.ok(!write(day, { owners: ["k:me"], tag: "B", text: "" }).error, "taking it off is always fine");
+});

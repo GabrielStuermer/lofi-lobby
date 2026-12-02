@@ -5,6 +5,8 @@
 import "./today-board.css";
 
 const MAX = 80; // worker/today.js, TODAY_MAX
+// the board's day: Brasília's (UTC-3), as worker/today.js keys it
+const dayOf = (t) => new Date(t - 3 * 3600_000).toISOString().slice(0, 10);
 
 /**
  * @param {object} o
@@ -14,8 +16,9 @@ const MAX = 80; // worker/today.js, TODAY_MAX
  * @param {() => boolean} o.isAdmin
  * @param {() => string} o.adminPassword
  * @param {(count: number) => void} [o.onLines] how many lines the board has now
+ * @param {() => number} [o.now] the room's clock (ms): lines from another day are not shown
  */
-export function createTodayBoard({ send, openProfile, paintName, isAdmin, adminPassword, onLines }) {
+export function createTodayBoard({ send, openProfile, paintName, isAdmin, adminPassword, onLines, now = Date.now }) {
   const root = Object.assign(document.createElement("div"), { id: "today", className: "glass", hidden: true });
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-label", "hoje estou...");
@@ -31,6 +34,15 @@ export function createTodayBoard({ send, openProfile, paintName, isAdmin, adminP
   const form = root.querySelector("form");
   const input = root.querySelector("input");
   let lines = [];
+  // only today's: someone who stays in the café past midnight sees the board wiped too
+  const today = () => lines.filter((l) => Number.isFinite(l.at) && dayOf(l.at) === dayOf(now()));
+  let shownDay = dayOf(now());
+  setInterval(() => {
+    if (dayOf(now()) === shownDay) return;
+    shownDay = dayOf(now());
+    draw();
+    onLines?.(today().length);
+  }, 30_000);
 
   const button = (label, title, onClick) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: label, title });
@@ -39,7 +51,7 @@ export function createTodayBoard({ send, openProfile, paintName, isAdmin, adminP
   };
   function draw() {
     list.replaceChildren(
-      ...lines.map((l) => {
+      ...today().map((l) => {
         const li = document.createElement("li");
         li.classList.toggle("mine", !!l.mine);
         const hasAccount = Number.isSafeInteger(l.n) && l.n >= 0;
@@ -56,8 +68,9 @@ export function createTodayBoard({ send, openProfile, paintName, isAdmin, adminP
         return li;
       }),
     );
-    empty.hidden = lines.length > 0;
-    if (document.activeElement !== input) input.value = lines.find((l) => l.mine)?.text || "";
+    const shown = today();
+    empty.hidden = shown.length > 0;
+    if (document.activeElement !== input) input.value = shown.find((l) => l.mine)?.text || "";
   }
 
   form.addEventListener("submit", (e) => {
@@ -87,7 +100,7 @@ export function createTodayBoard({ send, openProfile, paintName, isAdmin, adminP
       if (m.t !== "today") return false;
       lines = Array.isArray(m.lines) ? m.lines.filter((l) => l && typeof l === "object") : [];
       draw();
-      onLines?.(lines.length);
+      onLines?.(today().length);
       return true;
     },
     show,

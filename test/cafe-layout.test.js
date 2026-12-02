@@ -82,3 +82,11 @@ test("from the door you can reach every seat, the chalkboard and the door again"
   assert.ok(reach(layout.chalkboard.x, layout.chalkboard.z, CHALK_NEAR), "the chalkboard");
   assert.ok(spots.some((s) => s.z > BOUNDS.maxZ - 1 && Math.abs(s.x - DOOR.x) < DOOR.w / 2), "the door");
 });
+
+test("the Christmas tree only blocks the way while it stands; the hearth always does", () => {
+  const t = layout.tree;
+  assert.equal(createBlocker(layout, { tree: () => true })(t.x, t.z, BODY), true);
+  assert.equal(createBlocker(layout, { tree: () => false })(t.x, t.z, BODY), false, "no invisible wall without Christmas");
+  assert.equal(blocked(layout.hearth.x, layout.hearth.z, BODY), true);
+  assert.ok(layout.hearth.x - layout.hearth.w / 2 >= layout.fireplace.x + layout.fireplace.w / 2 - 1e-9, "in front of the fireplace");
+});

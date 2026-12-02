@@ -457,6 +457,10 @@ function prepareTown(fbx) {
     candles.position.y = groundHeight(candles.position.x, candles.position.z);
     candles.updateMatrixWorld(true);
     solidBoxes.push(new THREE.Box3().setFromObject(candles).expandByScalar(0.15)); // nobody steps on them: a very small gap around
+    // the town's own seats only: after a reload inside the café, its seats are already in these lists
+    // (it is built before the town loads), and the town would keep them as its own (lobbyReady)
+    benches.length = 0;
+    benchBoxes.length = 0;
     placeBenches();
     ttt.place({ isOpen, isFree: (x, z, y) => isFree(x, z, y, true), groundHeight, inPond, benches, lampPosts, board, solidBoxes, benchBoxes });
     placeFireflies();
@@ -5414,6 +5418,7 @@ const todayBoard = createTodayBoard({
     try { return localStorage.getItem("admin-password") || ""; } catch { return ""; }
   },
   onLines: (n) => ((chalkCount = n), cafe?.setChalk(n)),
+  now: () => roomNow(), // the board's day by the room's clock, as the server keys it
 });
 // rock, paper, scissors: challenge someone close by from their profile; only the two of you see it
 const rps = createRps({

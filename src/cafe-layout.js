@@ -20,6 +20,7 @@ export function cafeLayout() {
   const tables = [-11, -1.5, 8].map((x) => ({ x, z: 5, w: 3.4, d: 2 }));
   const sofa = { x: -12.4, z: -4, w: 1.9, d: 4.6 }; // facing the fireplace (west), its back to the room
   const fireplace = { x: -18.1, z: -4, w: 1.4, d: 4.4, h: 3.6 };
+  const hearth = { x: fireplace.x + fireplace.w / 2 + 0.5, z: fireplace.z, w: 1, d: 2.6 }; // the stone in front, where the fire burns
   const counter = { x: 13.2, z: -8, w: 11.2, d: 1.6, h: 2.4 }; // from x 7.6 to the east wall
   const counterEnd = { x: 7.75, z: -11.4, w: 0.3, d: 5.2, h: 2.4 }; // closes the space behind it
   const stools = [11.4, 13.6].map((x) => ({ x, z: -6.3 }));
@@ -40,21 +41,24 @@ export function cafeLayout() {
     { x: sofa.x, z: sofa.z, face: "left" },
     { x: (stools[0].x + stools[1].x) / 2, z: stools[0].z + FRONT, face: "up" },
   ];
-  return { tables, sofa, fireplace, counter, counterEnd, stools, tree, shelf, plants, floorLamp, chalkboard, windows, doorPosts, seats };
+  return { tables, sofa, fireplace, hearth, counter, counterEnd, stools, tree, shelf, plants, floorLamp, chalkboard, windows, doorPosts, seats };
 }
 
 // the table a seat is at (0..2), or -1 for the sofa, the stools and anything else
 export const tableOfSeat = (id) => (Number.isInteger(id) && id >= 0 && id < 12 ? id >> 2 : -1);
 
 // Collision without raycasts: the walls, the front kerb but its door, and a box or circle per thing.
-export function createBlocker(layout) {
+// The Christmas tree only stands with the game's Christmas switch on: `tree` says whether it is there.
+export function createBlocker(layout, { tree = () => true } = {}) {
   const { minX, maxX, minZ, maxZ } = BOUNDS;
   const boxes = [
-    layout.fireplace, layout.sofa, layout.counter, layout.counterEnd, layout.shelf,
+    layout.fireplace, layout.hearth, layout.sofa, layout.counter, layout.counterEnd, layout.shelf,
     ...layout.tables.map((t) => ({ ...t, w: t.w + 0.4, d: 2 * TABLE_SEAT + 0.8 })), // the table and its chairs
   ];
-  const circles = [layout.tree, layout.floorLamp, ...layout.plants, ...layout.doorPosts, ...layout.stools.map((s) => ({ ...s, r: 0.4 }))];
+  const circles = [layout.floorLamp, ...layout.plants, ...layout.doorPosts, ...layout.stools.map((s) => ({ ...s, r: 0.4 }))];
+  const t = layout.tree;
   return (x, z, r) => {
+    if (tree() && Math.hypot(x - t.x, z - t.z) < t.r + r) return true;
     if (x - r < minX + WALL_T || x + r > maxX - WALL_T || z - r < minZ + WALL_T || z > maxZ) return true;
     if (z + r > maxZ - WALL_T && Math.abs(x - DOOR.x) + r >= DOOR.w / 2) return true; // the kerb, but its door
     for (const b of boxes) if (Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r) return true;

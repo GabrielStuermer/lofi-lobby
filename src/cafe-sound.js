@@ -74,6 +74,16 @@ export function createCafeSound() {
       hiss = null;
     }
   }
+  // A hidden tab draws no frames, so update() would never hear it should be quiet: the tab says so
+  // itself. Everything stops at once; the next frame, with the tab back, starts it again.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden || !ctx) return;
+    active = false;
+    clearTimeout(crackleTimer);
+    setBrewing(false);
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setValueAtTime(0, ctx.currentTime);
+  });
   return {
     /** Every frame. @param {{active: boolean, muted: boolean, volume: number, brewing: boolean}} o volume 0..100 (the radio's) */
     update({ active: on, muted, volume, brewing }) {

@@ -99,3 +99,12 @@ test("todaySendTo sends the board to a café socket only", async () => {
   assert.equal(last(r.got("b")).lines.length, 1);
   assert.deepEqual(r.got("town"), []);
 });
+
+test("a malformed write changes nothing: an unknown action, or a text that isn't text", async () => {
+  const r = room();
+  await r.say("a", { text: "minha linha" });
+  for (const m of [{ action: "unknown" }, {}, { text: 42 }, { text: { toString: 1 } }, { action: "remove" }]) await r.say("a", m);
+  assert.deepEqual(Object.values(r.kept.get(todayKey(Date.now()))).map((l) => l.text), ["minha linha"]);
+  await r.say("a", { text: "" });
+  assert.deepEqual(r.kept.get(todayKey(Date.now())), {}, "an empty text still takes it off");
+});
