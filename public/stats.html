@@ -182,15 +182,14 @@
     $("#errors").textContent = (s.errors || []).join(" · ");
   }
 
-  let password = "";
-  try { password = localStorage.getItem("admin-password") || ""; } catch {}
+  try { localStorage.removeItem("admin-password"); } catch {} // browsers used to keep the password itself
   async function load() {
-    const r = await fetch("/api/stats", { headers: { Authorization: "Bearer " + password } });
+    const r = await fetch("/api/stats");
     const body = await r.json().catch(() => ({ error: "stats unavailable" }));
     if (!r.ok) {
       $("#page").hidden = true;
       $("#login").hidden = false;
-      $("#login p").textContent = password ? body.error : "";
+      $("#login p").textContent = r.status === 401 ? "" : body.error;
       return false;
     }
     $("#login").hidden = true;
@@ -200,8 +199,17 @@
   }
   $("#login").addEventListener("submit", async (e) => {
     e.preventDefault();
-    password = $("#login input").value;
-    if (await load()) try { localStorage.setItem("admin-password", password); } catch {}
+    const input = $("#login input");
+    const password = input.value;
+    input.value = "";
+    try {
+      const r = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+      if (!r.ok) return void ($("#login p").textContent = (await r.json().catch(() => ({}))).error || "could not log in");
+      try { localStorage.setItem("admin", "1"); } catch {}
+      await load();
+    } catch {
+      $("#login p").textContent = "could not log in, try again";
+    }
   });
   load();
   setInterval(() => { if (!$("#page").hidden) load(); }, 60000);

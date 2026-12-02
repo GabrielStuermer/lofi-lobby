@@ -6,10 +6,10 @@
 #fish-prompt.bite { border-color: #ff8a6b; }
 #fish-prompt kbd { font: inherit; color: #1b1406; background: #ffc95a; border-radius: 3px; padding: 0 5px; margin-right: 4px; }
 
-#place .tools button#fish.timer { width: auto; display: flex; gap: 6px; padding: 0 8px; border-color: #ffc95a; color: #ffc95a; font-size: 11px; }
-#place .tools button#fish.bite { border-color: #ff8a6b; color: #ff8a6b; animation: fish-tug .5s ease-in-out infinite; }
-#place .tools button#fish.confirm { border-color: #ff8a6b; color: #ff8a6b; }
-#place .tools button#fish.confirm::after { content: attr(aria-label); color: #ff8a6b; opacity: 1; }
+.hud-tools button#fish.timer { width: auto; display: flex; gap: 6px; padding: 0 8px; border-color: #ffc95a; color: #ffc95a; font-size: 11px; }
+.hud-tools button#fish.bite { border-color: #ff8a6b; color: #ff8a6b; animation: fish-tug .5s ease-in-out infinite; }
+.hud-tools button#fish.confirm { border-color: #ff8a6b; color: #ff8a6b; }
+.hud-tools button#fish.confirm::after { content: attr(aria-label); color: #ff8a6b; opacity: 1; }
 @keyframes fish-tug { 50% { transform: translateY(2px); } }
 
 #fish-time, #catch { left: 50%; top: 28px; transform: translateX(-50%); z-index: 5; animation: fish-in .25s ease-out; }

@@ -700,7 +700,6 @@ export function setupWall({ getName, getGender, isAdmin, getSession = () => "", 
   async function deleteReply(noteId, r, item, acts, delBtn) {
     const headers = {};
     if (r.mine) headers["X-Wall-Key"] = wallKey();
-    else try { headers.Authorization = "Bearer " + (localStorage.getItem("admin-password") || ""); } catch {}
     item.classList.add("busy");
     replyErr.textContent = "";
     try {
@@ -964,7 +963,6 @@ export function setupWall({ getName, getGender, isAdmin, getSession = () => "", 
     if (!n) return;
     const headers = {};
     if (n.mine) headers["X-Wall-Key"] = wallKey();
-    else try { headers.Authorization = "Bearer " + (localStorage.getItem("admin-password") || ""); } catch {}
     const box = confirm.querySelector(".ask");
     box.classList.add("busy");
     try {
@@ -979,9 +977,7 @@ export function setupWall({ getName, getGender, isAdmin, getSession = () => "", 
   });
 
   async function claim(n) {
-    let password = "";
-    try { password = localStorage.getItem("admin-password") || ""; } catch {}
-    const r = await fetch(`/api/notes/${n.id}/claim`, { method: "POST", headers: { Authorization: "Bearer " + password, "X-Wall-Key": wallKey(true) } });
+    const r = await fetch(`/api/notes/${encodeURIComponent(n.id)}/claim`, { method: "POST", headers: { "X-Wall-Key": wallKey(true) } });
     const body = await r.json().catch(() => ({}));
     if (r.ok) return onNoteEdited(body.note);
     const el = cards.get(n.id)?.querySelector(".acts button");
